@@ -6,9 +6,13 @@
 <title>Gift Catcher — Neon Edition</title>
 <style>
 :root{--cyan:#35e7ff;--pink:#d65cff;--bg:#080b20}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1c1550,#080b20 65%);color:#fff;font-family:system-ui,Arial;min-height:100vh;display:grid;place-items:center;overflow:hidden}
-.app{width:min(100%,480px);padding:16px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.logo{font-weight:900;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 14px #35e7ff88}.stats{display:flex;gap:8px}.stat{background:#171a39;border:1px solid #45427b;border-radius:12px;padding:8px 11px;font-size:13px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#1c1550,#080b20 65%);color:#fff;font-family:system-ui,Arial;min-height:100vh;display:grid;place-items:center;overflow-x:hidden}
+.app{width:min(100%,480px);padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+.logo{font-weight:900;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 14px #35e7ff88;font-size:14px}
+.stats{display:flex;gap:6px}
+.stat{background:#171a39;border:1px solid #45427b;border-radius:12px;padding:8px 9px;font-size:13px;white-space:nowrap}
 .game{height:min(66vh,590px);min-height:410px;position:relative;border:1px solid #4e4b9d;border-radius:22px;overflow:hidden;background:linear-gradient(#11143b,#090d26);box-shadow:0 0 28px #5b42ff33,inset 0 0 35px #35e7ff0d;touch-action:none}
 canvas{width:100%;height:100%;display:block}
 .overlay{position:absolute;inset:0;background:#080b20d9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
@@ -16,39 +20,211 @@ canvas{width:100%;height:100%;display:block}
 .overlay p{color:#c5c8ed;line-height:1.5}
 button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(100deg,#27cfee,#a44cff);color:white;font-size:16px;font-weight:800;box-shadow:0 0 22px #35e7ff44;cursor:pointer}
 .hint{text-align:center;color:#9da4d7;font-size:12px;margin:12px 0}
-.bottom{display:flex;justify-content:space-between;align-items:center;color:#abb0db;font-size:13px}
+.bottom{display:flex;justify-content:space-between;align-items:center;color:#abb0db;font-size:13px;gap:8px}
 #leaderboard{margin-top:12px;background:#121633;border:1px solid #383b75;border-radius:14px;padding:12px}
 #leaderboard h3{margin:0 0 8px;color:var(--pink);font-size:14px}
-.entry{display:flex;justify-content:space-between;padding:4px 0;color:#dfe2ff;font-size:13px}
+.entry{display:flex;justify-content:space-between;padding:4px 0;color:#dfe2ff;font-size:13px;gap:8px}
+.entry span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.small{font-size:11px;color:#8f96c8;margin-top:8px}
 </style>
 </head>
 <body>
 <div class="app">
- <div class="top"><div class="logo">✦ GIFT CATCHER</div><div class="stats"><div class="stat">⭐ <span id="score">0</span></div><div class="stat">❤️ <span id="lives">3</span></div><div class="stat">⏱ <span id="time">60</span></div></div></div>
- <div class="game" id="game"><canvas id="canvas"></canvas>
-  <div class="overlay" id="overlay"><h1>GIFT CATCHER</h1><p>Лови подарки, избегай бомб и набирай очки!<br>Двигай корзину пальцем или мышью.</p><button id="start">НАЧАТЬ ИГРУ</button></div>
+ <div class="top">
+  <div class="logo">✦ GIFT CATCHER</div>
+  <div class="stats">
+   <div class="stat">⭐ <span id="score">0</span></div>
+   <div class="stat">❤️ <span id="lives">3</span></div>
+   <div class="stat">⏱ <span id="time">60</span></div>
+  </div>
+ </div>
+ <div class="game" id="game">
+  <canvas id="canvas"></canvas>
+  <div class="overlay" id="overlay">
+   <h1>GIFT CATCHER</h1>
+   <p>Лови подарки, избегай бомб и набирай очки!<br>Двигай корзину пальцем или мышью.</p>
+   <button id="start">НАЧАТЬ ИГРУ</button>
+  </div>
  </div>
  <div class="hint">← Двигай пальцем или мышью →</div>
- <div class="bottom"><span>🪙 Монеты: <b id="coins">0</b></span><span>Лучший результат: <b id="best">0</b></span></div>
- <div id="leaderboard"><h3>🏆 ЛОКАЛЬНЫЙ РЕЙТИНГ</h3><div id="scores"></div></div>
+ <div class="bottom">
+  <span>🪙 Монеты: <b id="coins">0</b></span>
+  <span>Лучший результат: <b id="best">0</b></span>
+ </div>
+ <div id="leaderboard">
+  <h3>🏆 ГЛОБАЛЬНЫЙ РЕЙТИНГ TOP 100</h3>
+  <div id="scores">Загружаем рейтинг...</div>
+  <div class="small" id="connection-status">Подключение к серверу...</div>
+ </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Supabase public project settings */
+const SUPABASE_URL = 'https://gzoiyffjmktwqoezwfqg.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_R2IRPRf-SJCrUre0z_CYYg_mOSgPPwj';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+if (window.Telegram && Telegram.WebApp) {
+  Telegram.WebApp.ready();
+  Telegram.WebApp.expand();
+}
+
 const c=document.getElementById('canvas'),ctx=c.getContext('2d'),game=document.getElementById('game');
 const $=id=>document.getElementById(id);
-let W=0,H=0,player={x:0,y:0,w:76,h:24},items=[],score=0,lives=3,time=60,coins=+(localStorage.gcCoins||0),best=+(localStorage.gcBest||0),running=false,last=0,spawn=0,raf=0;
-function resize(){let r=game.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);player.y=H-48;player.x=Math.min(Math.max(player.x,player.w/2),W-player.w/2)}window.addEventListener('resize',resize);resize();
-function hud(){$('score').textContent=score;$('lives').textContent=lives;$('time').textContent=time;$('coins').textContent=coins;$('best').textContent=best}
-function move(x){let r=c.getBoundingClientRect();player.x=Math.max(player.w/2,Math.min(W-player.w/2,x-r.left))}
-c.addEventListener('pointerdown',e=>{move(e.clientX);c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')move(e.clientX)});
-function spawnItem(){let bomb=Math.random()<.17;items.push({x:24+Math.random()*(W-48),y:-28,v:2.2+Math.random()*2.2,r:15,bomb,rot:Math.random()*6})}
-function draw(){ctx.clearRect(0,0,W,H);for(let i=0;i<35;i++){let x=(i*83)%W,y=(i*137+performance.now()*.012)%H;ctx.fillStyle='#8a8cff55';ctx.fillRect(x,y,2,2)}
-items.forEach(o=>{ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.rot);ctx.shadowBlur=18;ctx.shadowColor=o.bomb?'#ff416d':'#35e7ff';ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.bomb?'💣':['🎁','🎀','💎'][Math.floor(Math.random()*3)],0,0);ctx.restore()});
-ctx.save();ctx.shadowBlur=22;ctx.shadowColor='#35e7ff';ctx.fillStyle='#27dff4';ctx.fillRect(player.x-player.w/2,player.y,player.w,8);ctx.fillStyle='#d65cff';ctx.fillRect(player.x-player.w/2+8,player.y+8,player.w-16,10);ctx.restore()}
-function loop(ts){if(!running)return;let dt=Math.min((ts-last)/16.67,2);last=ts;spawn+=dt;if(spawn>27){spawnItem();spawn=0}items.forEach(o=>{o.y+=o.v*dt;o.rot+=.025*dt;if(o.y>player.y-12&&o.y<player.y+24&&Math.abs(o.x-player.x)<player.w/2+12){if(o.bomb)lives--;else{score+=10;coins+=1}o.y=H+80;hud()}});items=items.filter(o=>o.y<H+40);if(lives<=0||time<=0){end();return}draw();raf=requestAnimationFrame(loop)}
-let timer;
-function start(){cancelAnimationFrame(raf);clearInterval(timer);score=0;lives=3;time=60;items=[];spawn=0;player.x=W/2;running=true;$('overlay').style.display='none';hud();last=performance.now();raf=requestAnimationFrame(loop);timer=setInterval(()=>{if(running){time--;hud();if(time<=0)end()}},1000)}
-function end(){running=false;clearInterval(timer);cancelAnimationFrame(raf);best=Math.max(best,score);localStorage.gcBest=best;localStorage.gcCoins=coins;let arr=JSON.parse(localStorage.gcScores||'[]');arr.push(score);arr.sort((a,b)=>b-a);arr=arr.slice(0,5);localStorage.gcScores=JSON.stringify(arr);renderScores();$('overlay').innerHTML=`<h1>ИГРА ОКОНЧЕНА</h1><p>Твой результат: <b>${score}</b> очков<br>Заработано монет: <b>${Math.floor(score/10)}</b></p><button id="again">ИГРАТЬ СНОВА</button>`;$('overlay').style.display='flex';$('again').onclick=start;hud()}
-function renderScores(){let a=JSON.parse(localStorage.gcScores||'[]');$('scores').innerHTML=a.length?a.map((v,i)=>`<div class="entry"><span>${i+1}. Игрок</span><b>${v} очков</b></div>`).join(''):'<div class="entry">Пока нет результатов — сыграй первым!</div>'}
-$('start').onclick=start;renderScores();hud();draw();
+
+function getIdentity(){
+  const tgUser = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe
+    ? Telegram.WebApp.initDataUnsafe.user : null;
+  if(tgUser && tgUser.id){
+    const name = [tgUser.first_name,tgUser.last_name].filter(Boolean).join(' ') || tgUser.username || 'Игрок';
+    return {id:String(tgUser.id),name:name.slice(0,40)};
+  }
+  let id=localStorage.getItem('gcPlayerId');
+  if(!id){
+    id=String(Date.now())+String(Math.floor(Math.random()*1000)).padStart(3,'0');
+    localStorage.setItem('gcPlayerId',id);
+  }
+  return {id,name:'Игрок'};
+}
+const playerIdentity=getIdentity();
+
+let W=0,H=0,player={x:0,y:0,w:76,h:24},items=[],score=0,lives=3,time=60;
+let coins=+(localStorage.gcCoins||0),best=+(localStorage.gcBest||0);
+let earnedThisGame=0,running=false,last=0,spawn=0,raf=0,timer;
+
+function resize(){
+  let r=game.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  W=r.width;H=r.height;c.width=W*d;c.height=H*d;
+  ctx.setTransform(d,0,0,d,0,0);
+  player.y=H-48;player.x=Math.min(Math.max(player.x,player.w/2),W-player.w/2);
+}
+window.addEventListener('resize',resize);resize();
+
+function hud(){
+  $('score').textContent=score;$('lives').textContent=lives;$('time').textContent=time;
+  $('coins').textContent=coins;$('best').textContent=best;
+}
+function move(x){
+  let r=c.getBoundingClientRect();
+  player.x=Math.max(player.w/2,Math.min(W-player.w/2,x-r.left));
+}
+c.addEventListener('pointerdown',e=>{move(e.clientX);c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')move(e.clientX)});
+
+function spawnItem(){
+  let bomb=Math.random()<.17;
+  items.push({x:24+Math.random()*(W-48),y:-28,v:2.2+Math.random()*2.2,r:15,bomb,rot:Math.random()*6});
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  for(let i=0;i<35;i++){
+    let x=(i*83)%W,y=(i*137+performance.now()*.012)%H;
+    ctx.fillStyle='#8a8cff55';ctx.fillRect(x,y,2,2);
+  }
+  items.forEach(o=>{
+    ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.rot);
+    ctx.shadowBlur=18;ctx.shadowColor=o.bomb?'#ff416d':'#35e7ff';
+    ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(o.bomb?'💣':['🎁','🎀','💎'][Math.floor(Math.random()*3)],0,0);
+    ctx.restore();
+  });
+  ctx.save();ctx.shadowBlur=22;ctx.shadowColor='#35e7ff';ctx.fillStyle='#27dff4';
+  ctx.fillRect(player.x-player.w/2,player.y,player.w,8);
+  ctx.fillStyle='#d65cff';ctx.fillRect(player.x-player.w/2+8,player.y+8,player.w-16,10);
+  ctx.restore();
+}
+function loop(ts){
+  if(!running)return;
+  let dt=Math.min((ts-last)/16.67,2);last=ts;spawn+=dt;
+  if(spawn>27){spawnItem();spawn=0}
+  items.forEach(o=>{
+    o.y+=o.v*dt;o.rot+=.025*dt;
+    if(o.y>player.y-12&&o.y<player.y+24&&Math.abs(o.x-player.x)<player.w/2+12){
+      if(o.bomb)lives--;
+      else{score+=10;coins++;earnedThisGame++}
+      o.y=H+80;hud();
+    }
+  });
+  items=items.filter(o=>o.y<H+40);
+  if(lives<=0||time<=0){end();return}
+  draw();raf=requestAnimationFrame(loop);
+}
+function start(){
+  cancelAnimationFrame(raf);clearInterval(timer);
+  score=0;lives=3;time=60;earnedThisGame=0;items=[];spawn=0;
+  player.x=W/2;running=true;$('overlay').style.display='none';hud();
+  last=performance.now();raf=requestAnimationFrame(loop);
+  timer=setInterval(()=>{if(running){time--;hud();if(time<=0)end()}},1000);
+}
+
+function escapeHtml(value){
+  return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+async function renderScores(){
+  try{
+    const {data,error}=await db.from('leaderboard')
+      .select('username,best_score')
+      .order('best_score',{ascending:false})
+      .limit(100);
+    if(error)throw error;
+    $('scores').innerHTML=data && data.length
+      ? data.map((row,i)=>`<div class="entry"><span>${i+1}. ${escapeHtml(row.username||'Игрок')}</span><b>${Number(row.best_score)||0} очков</b></div>`).join('')
+      : '<div class="entry">Пока нет результатов — сыграй первым!</div>';
+    $('connection-status').textContent='Общий рейтинг подключён';
+  }catch(err){
+    console.error('Leaderboard load error:',err);
+    $('scores').textContent='Не удалось загрузить рейтинг';
+    $('connection-status').textContent='Проверь доступ к таблице leaderboard в Supabase';
+  }
+}
+
+async function saveResult(){
+  try{
+    const {data:oldRow,error:readError}=await db.from('leaderboard')
+      .select('best_score,coins')
+      .eq('telegram_id',playerIdentity.id)
+      .maybeSingle();
+    if(readError)throw readError;
+
+    const bestScore=Math.max(Number(oldRow?.best_score)||0,score);
+    const totalCoins=(Number(oldRow?.coins)||0)+earnedThisGame;
+    const {error:saveError}=await db.from('leaderboard').upsert({
+      telegram_id:playerIdentity.id,
+      username:playerIdentity.name,
+      best_score:bestScore,
+      coins:totalCoins,
+      updated_at:new Date().toISOString()
+    },{onConflict:'telegram_id'});
+    if(saveError)throw saveError;
+
+    coins=totalCoins;best=bestScore;
+    localStorage.gcCoins=coins;localStorage.gcBest=best;
+    $('connection-status').textContent='Результат сохранён в общем рейтинге';
+    await renderScores();
+  }catch(err){
+    console.error('Save result error:',err);
+    $('connection-status').textContent='Не удалось сохранить результат. Проверь RLS-политики и ключ.';
+    localStorage.gcCoins=coins;localStorage.gcBest=best;
+  }
+}
+
+async function end(){
+  if(!running)return;
+  running=false;clearInterval(timer);cancelAnimationFrame(raf);
+  best=Math.max(best,score);localStorage.gcBest=best;
+  hud();
+  $('overlay').innerHTML=`<h1>ИГРА ОКОНЧЕНА</h1><p>Твой результат: <b>${score}</b> очков<br>Заработано монет: <b>${earnedThisGame}</b></p><p>Сохраняем результат...</p><button id="again">ИГРАТЬ СНОВА</button>`;
+  $('overlay').style.display='flex';
+  $('again').onclick=start;
+  await saveResult();
+  $('overlay').querySelector('p:nth-of-type(2)').textContent='Результат отправлен в рейтинг.';
+  hud();
+}
+
+$('start').onclick=start;
+renderScores();hud();draw();
 </script>
-</body></html>
+</body>
+</html>

@@ -182,31 +182,53 @@ async function renderScores(){
 
 async function saveResult(){
   try{
-    const {data:oldRow,error:readError}=await db.from('leaderboard')
-      .select('best_score,coins')
-      .eq('telegram_id',playerIdentity.id)
-      .maybeSingle();
-    if(readError)throw readError;
+    const initData = window.Telegram?.WebApp?.initData || '';
 
-    const bestScore=Math.max(Number(oldRow?.best_score)||0,score);
-    const totalCoins=(Number(oldRow?.coins)||0)+earnedThisGame;
-    const {error:saveError}=await db.from('leaderboard').upsert({
-      telegram_id:playerIdentity.id,
-      username:playerIdentity.name,
-      best_score:bestScore,
-      coins:totalCoins,
-      updated_at:new Date().toISOString()
-    },{onConflict:'telegram_id'});
-    if(saveError)throw saveError;
+    if(!initData){
+      throw new Error('Telegram data not found');
+    }
 
-    coins=totalCoins;best=bestScore;
-    localStorage.gcCoins=coins;localStorage.gcBest=best;
-    $('connection-status').textContent='Результат сохранён в общем рейтинге';
+    const response = await fetch(
+      'https://gzoiyffjmktwqoezwfqg.supabase.co/functions/v1/submit-score',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'sb_publishable_R2IRPRf-SJCrUre0z_CYYg_mOSgPPwj'
+        },
+        body: JSON.stringify({
+          initData: initData,
+          score: score,
+          coins: earnedThisGame
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if(!response.ok || !result.success){
+      throw new Error(result.error || 'Score save failed');
+    }
+
+    coins = result.coins;
+    best = result.best_score;
+
+    localStorage.gcCoins = coins;
+    localStorage.gcBest = best;
+
+    $('connection-status').textContent =
+      'Результат сохранён в общем рейтинге';
+
     await renderScores();
+
   }catch(err){
-    console.error('Save result error:',err);
-    $('connection-status').textContent='Не удалось сохранить результат. Проверь RLS-политики и ключ.';
-    localStorage.gcCoins=coins;localStorage.gcBest=best;
+    console.error('Save result error:', err);
+
+    $('connection-status').textContent =
+      'Не удалось сохранить результат';
+
+    localStorage.gcCoins = coins;
+    localStorage.gcBest = best;
   }
 }
 

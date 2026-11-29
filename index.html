@@ -33,7 +33,7 @@ button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(
  <div id="leaderboard"><h3>🏆 ЛОКАЛЬНЫЙ РЕЙТИНГ</h3><div id="scores"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-<script> const c=document.getElementById('canvas'),ctx=c.getContext('2d'),game=document.getElementById('game');
+const c=document.getElementById('canvas'),ctx=c.getContext('2d'),game=document.getElementById('game');
 const $=id=>document.getElementById(id);
 let W=0,H=0,player={x:0,y:0,w:76,h:24},items=[],score=0,lives=3,time=60,coins=+(localStorage.gcCoins||0),best=+(localStorage.gcBest||0),running=false,last=0,spawn=0,raf=0;
 function resize(){let r=game.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);player.y=H-48;player.x=Math.min(Math.max(player.x,player.w/2),W-player.w/2)}window.addEventListener('resize',resize);resize();

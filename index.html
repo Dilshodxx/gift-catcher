@@ -9,16 +9,19 @@
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at top,#1c1550,#080b20 65%);color:#fff;font-family:system-ui,Arial;min-height:100vh;display:grid;place-items:center;overflow-x:hidden}
 .app{width:min(100%,480px);padding:16px}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap}
 .logo{font-weight:900;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 14px #35e7ff88;font-size:14px}
-.stats{display:flex;gap:6px}
+.stats{display:flex;gap:6px;align-items:center}
 .stat{background:#171a39;border:1px solid #45427b;border-radius:12px;padding:8px 9px;font-size:13px;white-space:nowrap}
+.shop-open{padding:9px 12px;font-size:13px;border-radius:12px}
 .game{height:min(66vh,590px);min-height:410px;position:relative;border:1px solid #4e4b9d;border-radius:22px;overflow:hidden;background:linear-gradient(#11143b,#090d26);box-shadow:0 0 28px #5b42ff33,inset 0 0 35px #35e7ff0d;touch-action:none}
 canvas{width:100%;height:100%;display:block}
-.overlay{position:absolute;inset:0;background:#080b20d9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
-.overlay h1{font-size:32px;margin:0 0 8px;color:var(--cyan);text-shadow:0 0 20px #35e7ff88}
+.overlay{position:absolute;inset:0;background:#080b20eF;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;overflow-y:auto}
+.overlay h1{font-size:30px;margin:0 0 8px;color:var(--cyan);text-shadow:0 0 20px #35e7ff88}
 .overlay p{color:#c5c8ed;line-height:1.5}
-button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(100deg,#27cfee,#a44cff);color:white;font-size:16px;font-weight:800;box-shadow:0 0 22px #35e7ff44;cursor:pointer}
+button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(100deg,#27cfee,#a44cff);color:white;font-size:15px;font-weight:800;box-shadow:0 0 22px #35e7ff44;cursor:pointer;margin:4px}
+button.secondary{background:#22264d;border:1px solid #565a9a;box-shadow:none}
+button:disabled{opacity:.45;cursor:not-allowed}
 .hint{text-align:center;color:#9da4d7;font-size:12px;margin:12px 0}
 .bottom{display:flex;justify-content:space-between;align-items:center;color:#abb0db;font-size:13px;gap:8px}
 #leaderboard{margin-top:12px;background:#121633;border:1px solid #383b75;border-radius:14px;padding:12px}
@@ -26,6 +29,13 @@ button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(
 .entry{display:flex;justify-content:space-between;padding:4px 0;color:#dfe2ff;font-size:13px;gap:8px}
 .entry span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .small{font-size:11px;color:#8f96c8;margin-top:8px}
+.shop-card{width:100%;max-width:340px;text-align:left;background:#151a3d;border:1px solid #454b8c;border-radius:15px;padding:12px;margin:5px 0}
+.shop-card strong{display:block;color:#fff;font-size:15px}
+.shop-card small{display:block;color:#b8bee9;margin:4px 0 8px;line-height:1.4}
+.shop-card button{width:100%;margin:2px 0;padding:11px}
+.shop-status{font-size:12px;color:#aeb5e8;min-height:18px;margin:8px 0}
+.vip-tag{color:#ffd76a;font-weight:800}
+@media(max-width:360px){.app{padding:10px}.stat{padding:7px;font-size:12px}.logo{font-size:12px}.shop-open{font-size:12px;padding:8px}}
 </style>
 </head>
 <body>
@@ -36,6 +46,7 @@ button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(
    <div class="stat">⭐ <span id="score">0</span></div>
    <div class="stat">❤️ <span id="lives">3</span></div>
    <div class="stat">⏱ <span id="time">60</span></div>
+   <button class="shop-open" id="shopOpen">🛒 Магазин</button>
   </div>
  </div>
  <div class="game" id="game">
@@ -57,181 +68,96 @@ button{border:0;border-radius:14px;padding:14px 24px;background:linear-gradient(
   <div class="small" id="connection-status">Подключение к серверу...</div>
  </div>
 </div>
-
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* Supabase public project settings */
-const SUPABASE_URL = 'https://gzoiyffjmktwqoezwfqg.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_R2IRPRf-SJCrUre0z_CYYg_mOSgPPwj';
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-
-if (window.Telegram && Telegram.WebApp) {
-  Telegram.WebApp.ready();
-  Telegram.WebApp.expand();
-}
-
+const SUPABASE_URL='https://gzoiyffjmktwqoezwfqg.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_R2IRPRf-SJCrUre0z_CYYg_mOSgPPwj';
+// Адрес твоего Cloudflare Worker
+const API_BASE='https://gift-catcher-bot.dn111701111111.workers.dev';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const tgApp=window.Telegram?.WebApp;
+if(tgApp){tgApp.ready();tgApp.expand();}
 const c=document.getElementById('canvas'),ctx=c.getContext('2d'),game=document.getElementById('game');
 const $=id=>document.getElementById(id);
-
 function getIdentity(){
-  const tgUser = window.Telegram && Telegram.WebApp && Telegram.WebApp.initDataUnsafe
-    ? Telegram.WebApp.initDataUnsafe.user : null;
-  if(tgUser && tgUser.id){
-    const name = [tgUser.first_name,tgUser.last_name].filter(Boolean).join(' ') || tgUser.username || 'Игрок';
-    return {id:String(tgUser.id),name:name.slice(0,40)};
-  }
-  let id=localStorage.getItem('gcPlayerId');
-  if(!id){
-    id=String(Date.now())+String(Math.floor(Math.random()*1000)).padStart(3,'0');
-    localStorage.setItem('gcPlayerId',id);
-  }
-  return {id,name:'Игрок'};
+ const u=tgApp?.initDataUnsafe?.user;
+ if(u?.id){const name=[u.first_name,u.last_name].filter(Boolean).join(' ')||u.username||'Игрок';return{id:String(u.id),name:name.slice(0,40)};}
+ let id=localStorage.getItem('gcPlayerId');if(!id){id=String(Date.now())+String(Math.floor(Math.random()*1000)).padStart(3,'0');localStorage.setItem('gcPlayerId',id);}return{id,name:'Игрок'};
 }
 const playerIdentity=getIdentity();
-
 let W=0,H=0,player={x:0,y:0,w:76,h:24},items=[],score=0,lives=3,time=60;
-let coins=+(localStorage.gcCoins||0),best=+(localStorage.gcBest||0);
-let earnedThisGame=0,running=false,last=0,spawn=0,raf=0,timer;
-
-function resize(){
-  let r=game.getBoundingClientRect(),d=window.devicePixelRatio||1;
-  W=r.width;H=r.height;c.width=W*d;c.height=H*d;
-  ctx.setTransform(d,0,0,d,0,0);
-  player.y=H-48;player.x=Math.min(Math.max(player.x,player.w/2),W-player.w/2);
-}
+let coins=+(localStorage.gcCoins||0),best=+(localStorage.gcBest||0),earnedThisGame=0;
+let running=false,last=0,spawn=0,raf=0,timer=null,entitlements={lives:0,bonusSeconds:0,vipUntil:0,vipActive:false};
+let overlayMode='home',resumeAfterShop=false;
+function resize(){const r=game.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);player.y=H-48;player.x=Math.min(Math.max(player.x,player.w/2),W-player.w/2);}
 window.addEventListener('resize',resize);resize();
-
-function hud(){
-  $('score').textContent=score;$('lives').textContent=lives;$('time').textContent=time;
-  $('coins').textContent=coins;$('best').textContent=best;
-}
-function move(x){
-  let r=c.getBoundingClientRect();
-  player.x=Math.max(player.w/2,Math.min(W-player.w/2,x-r.left));
-}
+function hud(){$('score').textContent=score;$('lives').textContent=lives;$('time').textContent=time;$('coins').textContent=coins;$('best').textContent=best;}
+function move(x){const r=c.getBoundingClientRect();player.x=Math.max(player.w/2,Math.min(W-player.w/2,x-r.left));}
 c.addEventListener('pointerdown',e=>{move(e.clientX);c.setPointerCapture(e.pointerId)});
 c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')move(e.clientX)});
-
-function spawnItem(){
-  let bomb=Math.random()<.17;
-  items.push({x:24+Math.random()*(W-48),y:-28,v:2.2+Math.random()*2.2,r:15,bomb,rot:Math.random()*6});
+function apiHeaders(){return{'Content-Type':'application/json'};}
+async function apiPost(path,extra={}){
+ if(!tgApp?.initData)throw new Error('Открой игру через Telegram, чтобы пользоваться магазином.');
+ const res=await fetch(API_BASE+path,{method:'POST',headers:apiHeaders(),body:JSON.stringify({initData:tgApp.initData,...extra})});
+ const data=await res.json().catch(()=>({}));if(!res.ok||data.error)throw new Error(data.error||`Ошибка сервера ${res.status}`);return data;
 }
-function draw(){
-  ctx.clearRect(0,0,W,H);
-  for(let i=0;i<35;i++){
-    let x=(i*83)%W,y=(i*137+performance.now()*.012)%H;
-    ctx.fillStyle='#8a8cff55';ctx.fillRect(x,y,2,2);
-  }
-  items.forEach(o=>{
-    ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.rot);
-    ctx.shadowBlur=18;ctx.shadowColor=o.bomb?'#ff416d':'#35e7ff';
-    ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(o.bomb?'💣':['🎁','🎀','💎'][Math.floor(Math.random()*3)],0,0);
-    ctx.restore();
+async function refreshEntitlements(){
+ try{const data=await apiPost('/api/entitlements');entitlements=data.entitlements||entitlements;entitlements.vipActive=Number(entitlements.vipUntil||0)>Date.now();player.w=entitlements.vipActive?112:76;return true;}
+ catch(e){console.warn('Entitlements:',e);return false;}
+}
+function showShop(message=''){
+ overlayMode='shop';if(running)resumeAfterShop=true;running=false;clearInterval(timer);cancelAnimationFrame(raf);
+ $('overlay').style.display='flex';$('overlay').innerHTML=`
+ <h1>🛒 МАГАЗИН</h1>
+ <p>Покупки за Telegram Stars</p>
+ <div class="shop-card"><strong>❤️ Дополнительная жизнь</strong><small>+1 жизнь для следующей игры или продолжения после поражения</small><button data-buy="life">КУПИТЬ — 15 ⭐</button><small>В запасе: <b id="ownedLives">${entitlements.lives||0}</b></small></div>
+ <div class="shop-card"><strong>⏱️ Дополнительное время</strong><small>+30 секунд. Используй бонус перед следующей игрой или во время паузы</small><button data-buy="time">КУПИТЬ — 25 ⭐</button><small>В запасе: <b id="ownedTime">${entitlements.bonusSeconds||0}</b></small><button class="secondary" id="useTime" ${entitlements.bonusSeconds>0?'':'disabled'}>ИСПОЛЬЗОВАТЬ +30 СЕКУНД</button></div>
+ <div class="shop-card"><strong class="vip-tag">👑 VIP-КОРЗИНА</strong><small>24 часа: широкая золотая корзина и магнит, притягивающий подарки (не бомбы)</small><button data-buy="vip">КУПИТЬ — 50 ⭐</button><small>${entitlements.vipActive?'VIP активен':'VIP не активен'}</small></div>
+ <div class="shop-status" id="shopStatus">${escapeHtml(message)}</div>
+ <button class="secondary" id="shopBack">НАЗАД</button>`;
+ $('overlay').querySelectorAll('[data-buy]').forEach(b=>b.addEventListener('click',()=>buyProduct(b.dataset.buy)));
+ $('shopBack').onclick=()=>{if(overlayMode!=='shop')return;if(resumeAfterShop){resumeAfterShop=false;overlayMode='game';$('overlay').style.display='none';running=true;last=performance.now();raf=requestAnimationFrame(loop);timer=setInterval(()=>{if(running){time--;hud();if(time<=0)end();}},1000);}else showHome();};
+ const use=$('useTime');if(use)use.onclick=useTimeBonus;
+}
+function showHome(){overlayMode='home';$('overlay').style.display='flex';$('overlay').innerHTML='<h1>GIFT CATCHER</h1><p>Лови подарки, избегай бомб и набирай очки!<br>Двигай корзину пальцем или мышью.</p><button id="start">НАЧАТЬ ИГРУ</button><button class="secondary" id="homeShop">🛒 МАГАЗИН</button>';$('start').onclick=start;$('homeShop').onclick=async()=>{await refreshEntitlements();showShop();};}
+async function buyProduct(item){
+ const status=$('shopStatus');if(status)status.textContent='Создаём счёт...';
+ try{const data=await apiPost('/api/invoice',{item});if(!data.invoiceLink)throw new Error('Ссылка на оплату не получена.');
+  if(!tgApp?.openInvoice)throw new Error('Оплата доступна только внутри Telegram.');
+  tgApp.openInvoice(data.invoiceLink,async state=>{
+   if(state==='paid'){
+    if(status)status.textContent='Оплата прошла. Обновляем покупки...';
+    await new Promise(r=>setTimeout(r,700));await refreshEntitlements();showShop('✅ Покупка получена!');
+   }else if(state==='cancelled'){if(status)status.textContent='Оплата отменена.';}
+   else if(state==='failed'){if(status)status.textContent='Оплата не прошла. Попробуй ещё раз.';}
   });
-  ctx.save();ctx.shadowBlur=22;ctx.shadowColor='#35e7ff';ctx.fillStyle='#27dff4';
-  ctx.fillRect(player.x-player.w/2,player.y,player.w,8);
-  ctx.fillStyle='#d65cff';ctx.fillRect(player.x-player.w/2+8,player.y+8,player.w-16,10);
-  ctx.restore();
+ }catch(e){if(status)status.textContent='Ошибка: '+e.message;}
 }
-function loop(ts){
-  if(!running)return;
-  let dt=Math.min((ts-last)/16.67,2);last=ts;spawn+=dt;
-  if(spawn>27){spawnItem();spawn=0}
-  items.forEach(o=>{
-    o.y+=o.v*dt;o.rot+=.025*dt;
-    if(o.y>player.y-12&&o.y<player.y+24&&Math.abs(o.x-player.x)<player.w/2+12){
-      if(o.bomb)lives--;
-      else{score+=10;coins++;earnedThisGame++}
-      o.y=H+80;hud();
-    }
-  });
-  items=items.filter(o=>o.y<H+40);
-  if(lives<=0||time<=0){end();return}
-  draw();raf=requestAnimationFrame(loop);
+async function useTimeBonus(){
+ const status=$('shopStatus');try{const data=await apiPost('/api/consume',{item:'time'});entitlements.bonusSeconds=data.remaining;
+  if(resumeAfterShop){time+=30;hud();showShop('✅ Добавлено 30 секунд. Нажми «Назад», чтобы продолжить.');}
+  else{localStorage.gcPendingTime=Number(localStorage.gcPendingTime||0)+30;showShop('✅ 30 секунд подготовлены для следующей игры.');}
+ }catch(e){if(status)status.textContent='Ошибка: '+e.message;}
 }
-function start(){
-  cancelAnimationFrame(raf);clearInterval(timer);
-  score=0;lives=3;time=60;earnedThisGame=0;items=[];spawn=0;
-  player.x=W/2;running=true;$('overlay').style.display='none';hud();
-  last=performance.now();raf=requestAnimationFrame(loop);
-  timer=setInterval(()=>{if(running){time--;hud();if(time<=0)end()}},1000);
+async function useLifeBonus(){
+ try{const data=await apiPost('/api/consume',{item:'life'});entitlements.lives=data.remaining;lives=Number(lives)+1;hud();return true;}catch(e){console.error(e);return false;}
 }
-
-function escapeHtml(value){
-  return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-async function renderScores(){
-  try{
-    const {data,error}=await db.from('leaderboard')
-      .select('username,best_score')
-      .order('best_score',{ascending:false})
-      .limit(100);
-    if(error)throw error;
-    $('scores').innerHTML=data && data.length
-      ? data.map((row,i)=>`<div class="entry"><span>${i+1}. ${escapeHtml(row.username||'Игрок')}</span><b>${Number(row.best_score)||0} очков</b></div>`).join('')
-      : '<div class="entry">Пока нет результатов — сыграй первым!</div>';
-    $('connection-status').textContent='Общий рейтинг подключён';
-  }catch(err){
-    console.error('Leaderboard load error:',err);
-    $('scores').textContent='Не удалось загрузить рейтинг';
-    $('connection-status').textContent='Проверь доступ к таблице leaderboard в Supabase';
-  }
-}
-
-async function saveResult(){
-  try{
-    const initData = window.Telegram?.WebApp?.initData || "";
-    if(!initData) throw new Error("Открой игру через Telegram");
-
-    const response = await fetch(`${SUPABASE_URL}/functions/v1/submit-score`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_PUBLISHABLE_KEY,
-        "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
-      },
-      body: JSON.stringify({
-        initData,
-        score,
-        coins: earnedThisGame
-      })
-    });
-
-    const result = await response.json().catch(() => ({}));
-    if(!response.ok || result.error){
-      throw new Error(result.error || `Ошибка сервера: ${response.status}`);
-    }
-
-    coins = Number(result.coins ?? (coins + earnedThisGame));
-    best = Number(result.best_score ?? Math.max(best, score));
-    localStorage.gcCoins = coins;
-    localStorage.gcBest = best;
-    $('connection-status').textContent = 'Результат сохранён в общем рейтинге';
-    await renderScores();
-  }catch(err){
-    console.error('Save result error:', err);
-    $('connection-status').textContent = 'Не удалось сохранить: ' + (err.message || 'ошибка сервера');
-    localStorage.gcCoins = coins;
-    localStorage.gcBest = best;
-  }
-}
-
-async function end(){
-  if(!running)return;
-  running=false;clearInterval(timer);cancelAnimationFrame(raf);
-  best=Math.max(best,score);localStorage.gcBest=best;
-  hud();
-  $('overlay').innerHTML=`<h1>ИГРА ОКОНЧЕНА</h1><p>Твой результат: <b>${score}</b> очков<br>Заработано монет: <b>${earnedThisGame}</b></p><p>Сохраняем результат...</p><button id="again">ИГРАТЬ СНОВА</button>`;
-  $('overlay').style.display='flex';
-  $('again').onclick=start;
-  await saveResult();
-  $('overlay').querySelector('p:nth-of-type(2)').textContent='Результат отправлен в рейтинг.';
-  hud();
-}
-
-$('start').onclick=start;
+function spawnItem(){const bomb=Math.random()<.17;items.push({x:24+Math.random()*(W-48),y:-28,v:2.2+Math.random()*2.2,r:15,bomb,rot:Math.random()*6});}
+function draw(){ctx.clearRect(0,0,W,H);for(let i=0;i<35;i++){let x=(i*83)%W,y=(i*137+performance.now()*.012)%H;ctx.fillStyle='#8a8cff55';ctx.fillRect(x,y,2,2);}
+ items.forEach(o=>{ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.rot);ctx.shadowBlur=18;ctx.shadowColor=o.bomb?'#ff416d':(entitlements.vipActive?'#ffd76a':'#35e7ff');ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.bomb?'💣':['🎁','🎀','💎'][Math.floor(Math.random()*3)],0,0);ctx.restore();});
+ ctx.save();ctx.shadowBlur=entitlements.vipActive?34:22;ctx.shadowColor=entitlements.vipActive?'#ffd76a':'#35e7ff';ctx.fillStyle=entitlements.vipActive?'#ffd76a':'#27dff4';ctx.fillRect(player.x-player.w/2,player.y,player.w,8);ctx.fillStyle=entitlements.vipActive?'#fff0a3':'#d65cff';ctx.fillRect(player.x-player.w/2+8,player.y+8,player.w-16,10);ctx.restore();}
+function loop(ts){if(!running)return;let dt=Math.min((ts-last)/16.67,2);last=ts;spawn+=dt;if(spawn>27){spawnItem();spawn=0;}
+ items.forEach(o=>{o.y+=o.v*dt;o.rot+=.025*dt;
+  if(entitlements.vipActive&&!o.bomb&&o.y>player.y-170&&o.y<player.y+20&&Math.abs(o.x-player.x)<150){o.x+=(player.x-o.x)*Math.min(.045*dt,.12);}
+  if(o.y>player.y-12&&o.y<player.y+24&&Math.abs(o.x-player.x)<player.w/2+12){if(o.bomb)lives--;else{score+=10;coins++;earnedThisGame++;}o.y=H+80;hud();}
+ });items=items.filter(o=>o.y<H+40);if(lives<=0||time<=0){end();return;}draw();raf=requestAnimationFrame(loop);}
+async function start(){cancelAnimationFrame(raf);clearInterval(timer);await refreshEntitlements();score=0;lives=3;time=60+Number(localStorage.gcPendingTime||0);localStorage.gcPendingTime=0;earnedThisGame=0;items=[];spawn=0;player.x=W/2;player.w=entitlements.vipActive?112:76;running=true;$('overlay').style.display='none';hud();last=performance.now();raf=requestAnimationFrame(loop);timer=setInterval(()=>{if(running){time--;hud();if(time<=0)end();}},1000);}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function renderScores(){try{const{data,error}=await db.from('leaderboard').select('username,best_score').order('best_score',{ascending:false}).limit(100);if(error)throw error;$('scores').innerHTML=data&&data.length?data.map((row,i)=>`<div class="entry"><span>${i+1}. ${escapeHtml(row.username||'Игрок')}</span><b>${Number(row.best_score)||0} очков</b></div>`).join(''):'<div class="entry">Пока нет результатов — сыграй первым!</div>';$('connection-status').textContent='Общий рейтинг подключён';}catch(err){console.error('Leaderboard load error:',err);$('scores').textContent='Не удалось загрузить рейтинг';$('connection-status').textContent='Проверь доступ к таблице leaderboard в Supabase';}}
+async function saveResult(){try{const initData=tgApp?.initData||'';if(!initData)throw new Error('Открой игру через Telegram');const response=await fetch(`${SUPABASE_URL}/functions/v1/submit-score`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':`Bearer ${SUPABASE_PUBLISHABLE_KEY}`},body:JSON.stringify({initData,score,coins:earnedThisGame})});const result=await response.json().catch(()=>({}));if(!response.ok||result.error)throw new Error(result.error||`Ошибка сервера: ${response.status}`);coins=Number(result.coins??(coins+earnedThisGame));best=Number(result.best_score??Math.max(best,score));localStorage.gcCoins=coins;localStorage.gcBest=best;$('connection-status').textContent='Результат сохранён в общем рейтинге';await renderScores();}catch(err){console.error('Save result error:',err);$('connection-status').textContent='Не удалось сохранить: '+(err.message||'ошибка сервера');localStorage.gcCoins=coins;localStorage.gcBest=best;}}
+async function end(){if(!running)return;running=false;clearInterval(timer);cancelAnimationFrame(raf);best=Math.max(best,score);localStorage.gcBest=best;hud();$('overlay').style.display='flex';$('overlay').innerHTML=`<h1>ИГРА ОКОНЧЕНА</h1><p>Твой результат: <b>${score}</b> очков<br>Заработано монет: <b>${earnedThisGame}</b></p><p>Сохраняем результат...</p><button id="again">ИГРАТЬ СНОВА</button><button class="secondary" id="endShop">🛒 МАГАЗИН</button>`;$('again').onclick=start;$('endShop').onclick=async()=>{await refreshEntitlements();showShop();};await saveResult();const p=$('overlay').querySelector('p:nth-of-type(2)');if(p)p.textContent='Результат отправлен в рейтинг.';await refreshEntitlements();if(entitlements.lives>0){const b=document.createElement('button');b.textContent=`❤️ ПРОДОЛЖИТЬ (+1 жизнь, запас: ${entitlements.lives})`;b.onclick=async()=>{const ok=await useLifeBonus();if(ok){time=Math.max(time,1);running=true;$('overlay').style.display='none';last=performance.now();raf=requestAnimationFrame(loop);timer=setInterval(()=>{if(running){time--;hud();if(time<=0)end();}},1000);}};$('overlay').insertBefore(b,$('again'));}hud();}
+$('start').onclick=start;$('shopOpen').onclick=async()=>{await refreshEntitlements();showShop();};
 renderScores();hud();draw();
 </script>
 </body>
